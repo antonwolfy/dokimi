@@ -476,11 +476,11 @@ def _used_labels(lines: list[str], source: list[str], defs: dict[int, re.Match])
         elif (above := defs.get(k - 1)) and above.end() > len(lines[k - 1]):
             begin = above.end() - len(lines[k - 1]) - 1  # the rest of that definition's line is its title
         labels = list(_MD_LABEL.finditer(line, begin))
+        two = line + "\n" + lines[k + 1] if labels and k + 1 < len(lines) else line  # a destination may start on the next line
         for j, m in enumerate(labels):
             at = bisect_right(span_starts, m.start()) - 1
             inside = at >= 0 and m.start() < span_ends[at]
             text_of_explicit = j + 1 < len(labels) and labels[j + 1].start() == m.end()  # [text][label]: text is no use
-            two = line + "\n" + lines[k + 1] if k + 1 < len(lines) else line  # a destination may start on the next line
             escaped = _escaped(line, m.start())  # \[label] opens no reference
             if not inside and not escaped and not text_of_explicit and not _inline_link_at(two, m.end()):  # [t](...) with no valid destination is [t]
                 used.add(_label(source[k][m.start(1):m.end(1)]))
