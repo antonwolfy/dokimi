@@ -1,0 +1,46 @@
+name: probe-called
+
+# Prints what a reusable workflow sees of its own commit when another repository calls it.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Print contexts
+        env:
+          JOB_WORKFLOW_SHA: ${{ job.workflow_sha }}
+          JOB_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          JOB_WORKFLOW_REF: ${{ job.workflow_ref }}
+          JOB_WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
+          CTX_GITHUB_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          CTX_GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+          CTX_GITHUB_SHA: ${{ github.sha }}
+          CTX_GITHUB_REPOSITORY: ${{ github.repository }}
+          DEFAULTED_REF: ${{ inputs.ref || job.workflow_sha }}
+        run: |
+          env | grep -E '^(JOB_WORKFLOW_|CTX_GITHUB_|DEFAULTED_REF)' | sort
+          [[ "$JOB_WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::job.workflow_sha is not a SHA: '$JOB_WORKFLOW_SHA'"; exit 1; }
+      - name: Check out the called workflow at its own commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.ref || job.workflow_sha }}
+          path: own
+          persist-credentials: false
+      - name: Show the checkout
+        run: |
+          git -C own rev-parse HEAD
+          ls own/.github/workflows
