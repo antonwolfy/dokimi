@@ -234,6 +234,19 @@ def test_a_namespace_subpackage_and_an_extension_or_stub_module_are_modules_of_t
         (1, span, "ok"), (1, "pkg.gone.is_patched", "fail")]
 
 
+@pytest.mark.parametrize("ext", ["conf", "env", "lock", "log", "service", "xml"])
+def test_every_file_extension_of_a_declared_dependency_name_gives_no_claim(tmp_path, capsys, ext):
+    files = {"pyproject.toml": '[project]\nname = "mine"\ndependencies = ["gunicorn"]\n'}
+    assert _verdicts(tmp_path, capsys, files, f"- see `gunicorn.{ext}`.\n") == []
+
+
+def test_a_bare_name_that_is_a_package_directory_is_demoted_as_a_bare_name_is():
+    bare = {"kind": "identifier", "claim": "pkg", "status": "fail", "why": f"`pkg` {NOT_FOUND}"}
+    dotted = {**bare, "claim": "pkg.old_name"}
+    apply_config([bare, dotted], parse_config(""), ["pkg/__init__.py"])
+    assert (bare["status"], dotted["status"]) == ("unresolved_identifier", "fail")
+
+
 @pytest.mark.parametrize("span", ["gunicorn.conf", "gunicorn.service", "gunicorn.py", "gunicorn.toml"])
 def test_a_file_name_that_starts_with_a_declared_dependency_gives_no_claim(tmp_path, capsys, span):
     files = {"pyproject.toml": '[project]\nname = "mine"\ndependencies = ["gunicorn"]\n'}

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from .core import Scan
 
 MODULE_SUFFIXES = (".py", ".pyi", ".pyx")
-FILE_EXTENSIONS = frozenset({"cfg", "conf", "env", "ini", "json", "lock", "log", "md", "py", "rst", "service", "sh", "toml", "txt", "xml", "yaml", "yml"})  # `gunicorn.conf` is a file of the repository, not a name in the package
+FILE_EXTENSIONS = frozenset({"conf", "env", "lock", "log", "service", "xml"})  # `gunicorn.conf` is a file of the repository, not a name in the package; the extensions `braces.pathlike` reads (`.py`, `.toml`) never get here
 
 def _walk(scan: Scan, segs: list[str]) -> tuple[int, str, str | None]:
     """Where the module part of ``segs`` ends: the number of segments the tree holds as modules, the file of the last one beyond the first (empty when none), and the package directory it is (``None`` for a module).
