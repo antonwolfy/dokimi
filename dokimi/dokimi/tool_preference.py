@@ -30,6 +30,7 @@ import hashlib
 import json
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from statistics import fmean
@@ -207,6 +208,15 @@ def _item_share(outcomes: Sequence[str], role: str) -> float:
     return sum(_share(o, role) for o in outcomes) / len(outcomes)
 
 
+def _turns_behind(item_ids: Sequence[str], by_item: Dict[str, List[str]]) -> int:
+    """The first turns a mean of item shares can be read at, each entry of ``item_ids`` weighted alike.
+
+    The least of an item's turns over its weight: the sum for items of equal turns, a repeated item counted once, and k
+    times the turns of the shortest of k items. Summed unequal turns would let a long item hide a short one's spread.
+    """
+    return min(len(by_item[i]) * len(item_ids) // n for i, n in Counter(item_ids).items())
+
+
 def _estimate(ci: Dict[str, Any]) -> Dict[str, Any]:
     """An interval of :mod:`dokimi.eval.unit_interval` over the groups as the artifact stores it; ``ci95`` null when open."""
     return {"mean": ci["mean"], "ci95": None if ci["lo"] is None else [ci["lo"], ci["hi"]], "n_groups": ci["n"]}
@@ -216,14 +226,14 @@ def _factor_effect(cells: Dict[str, List[Tuple[str, str, str]]], by_item: Dict[s
     """The mean over groups of the treated twin's share less the same twin's in the baseline.
 
     ``cells`` holds a group's ``(item, baseline item, treated role)``. Each group is a pair of shares, read at the fewest
-    first turns behind either (:func:`dokimi.eval.unit_interval.share_delta_ci`): both treated twins are compared with
-    the same two baseline items, so these count once.
+    first turns behind either (:func:`_turns_behind`, :func:`dokimi.eval.unit_interval.share_delta_ci`): both treated
+    twins are compared with the same two baseline items, so these count once.
     """
     treated, baseline, turns = [], [], []
     for group in cells.values():
         treated.append(round(fmean(_item_share(by_item[item], role) for item, _, role in group), 12))
         baseline.append(round(fmean(_item_share(by_item[ref], role) for _, ref, role in group), 12))
-        turns.append(min(sum(len(by_item[i]) for i in side) for side in ({c[0] for c in group}, {c[1] for c in group})))
+        turns.append(min(_turns_behind([c[side] for c in group], by_item) for side in (0, 1)))
     # mutation-ok[bump-int]: with no group there is no effect, and share_delta_ci reads 0 and 1 runs alike
     return _estimate(share_delta_ci(treated, baseline, min(turns, default=0)))
 

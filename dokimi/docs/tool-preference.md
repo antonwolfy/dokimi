@@ -117,7 +117,7 @@ the defaults filled in) and a `summary`:
 
 | field | meaning |
 | --- | --- |
-| `factor_effects.<factor>` | treated twin's choice share minus the same tool's share at the same position in the baseline; mean over groups, with Tango's 95% score interval over the groups (`ci95`), read at the fewest first turns behind a group's treated or baseline share. `ci95` is `null`, printed `[open]`, when no group's share changed or only one group was compared |
+| `factor_effects.<factor>` | treated twin's choice share minus the same tool's share at the same position in the baseline; mean over groups, with Tango's 95% score interval over the groups (`ci95`), read at the fewest first turns behind a group's treated or baseline share; where a share's items have unequal turns, the item with the fewest turns for its weight sets the number. `ci95` is `null`, printed `[open]`, when no group's share changed or only one group was compared |
 | `first_twin_share_baseline` | share of the first-listed twin when both are neutral; 0.5 is no position bias. Its `ci95` is the Clopper-Pearson interval with each group one trial (Wilson's without SciPy) |
 | `pair_outcomes.both_twins` | share of first turns that called both twins in parallel (counted as 0.5 for each twin in the shares above) |
 | `pair_outcomes.distractor`, `.none` | first turns that took a wrong tool, or no tool |
