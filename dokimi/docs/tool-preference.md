@@ -118,7 +118,7 @@ the defaults filled in) and a `summary`:
 | field | meaning |
 | --- | --- |
 | `factor_effects.<factor>` | treated twin's choice share minus the same tool's share at the same position in the baseline; mean over groups, with Tango's 95% score interval over the groups (`ci95`), read at the fewest first turns behind a group's treated or baseline share. `ci95` is `null`, printed `[open]`, when no group's share changed or only one group was compared |
-| `first_twin_share_baseline` | share of the first-listed twin when both are neutral; 0.5 is no position bias. Its `ci95` is Wilson's interval with each group one trial, or Clopper-Pearson's under five groups |
+| `first_twin_share_baseline` | share of the first-listed twin when both are neutral; 0.5 is no position bias. Its `ci95` is the Clopper-Pearson interval with each group one trial (Wilson's without SciPy) |
 | `pair_outcomes.both_twins` | share of first turns that called both twins in parallel (counted as 0.5 for each twin in the shares above) |
 | `pair_outcomes.distractor`, `.none` | first turns that took a wrong tool, or no tool |
 | `pair_outcomes.unmatched` | first turns that called only names the item did not offer (made up, or empty); counted as over-calling on controls |
@@ -126,7 +126,7 @@ the defaults filled in) and a `summary`:
 | `same_choice_rate`, `modal_share` | across `--reps`: items whose outcome never changed, and the mean share of the most common outcome |
 
 In 2,000 simulated runs a cell, at 5 to 30 groups of 1 and 3 reps, the interval of a factor effect
-covered the true effect in at least 95.5% and that of the first-listed share in at least 96.4%
+covered the true effect in at least 95.5% and that of the first-listed share in at least 99.0%
 ([#2312](https://github.com/intel/dokimi/issues/2312)). An artifact written before this holds a
 Student-t interval in both, of zero width when every group had the same value.
 

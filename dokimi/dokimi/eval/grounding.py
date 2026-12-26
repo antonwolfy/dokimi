@@ -12,10 +12,9 @@ in CI and can gate or contextualize the more expensive LLM-judge scores.
   the retrieved context (a coverage proxy for groundedness).
 * ``citation_rate``: fraction of answers whose grounding clears a threshold.
 
-The mean ``grounding_score`` comes with a 95% interval that counts each answer once (Wilson's,
-or Clopper-Pearson's under five answers; :func:`dokimi.eval.unit_interval.share_ci`), so the
-score carries its uncertainty before being treated as blocking. It has a width when every
-answer scored alike (#2312).
+The mean ``grounding_score`` comes with a 95% Clopper-Pearson interval that counts each answer
+once (:func:`dokimi.eval.unit_interval.share_ci`), so the score carries its uncertainty before
+being treated as blocking. It has a width when every answer scored alike (#2312).
 """
 
 from __future__ import annotations
@@ -80,7 +79,7 @@ def evaluate_grounding(answers: Iterable[RecordLike], threshold: float = 0.5) ->
     return {
         "schema_version": "grounding.v1",
         "summary": {
-            "grounding_score": share_ci(scores, wilson=True),
+            "grounding_score": share_ci(scores),
             "citation_rate": citation_rate,
             "threshold": threshold,
             "n_evaluated": n,

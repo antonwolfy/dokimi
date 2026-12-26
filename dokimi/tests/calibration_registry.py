@@ -227,26 +227,31 @@ ENTRIES: tuple[Entry, ...] = (
           "at 100; the truth is the difference after the cut (2.2 near 100)", "coverage", u.draw_score_delta,
           (*(Cell(f"{n} questions, mean 60", {**_MID, "n": n}, 2000) for n in (5, 12)),
            *(Cell(f"{n} questions, near 100, steps of {s}", {**_TOP, "n": n, "step": s}, 2000) for s in (1, 5) for n in (5, 8, 30)))),
-    Entry("grounding.interval", "eval/unit_interval.py share_ci (stats.wilson)",
+    Entry("grounding.interval", "eval/unit_interval.py share_ci (proportion_ci.clopper_pearson)",
           "eval score grounding: summary.grounding_score lo and hi (\"95% CI\" on the console)",
           "answers of 4, or 4 to 60, content tokens, each in the context at the answer's Beta rate of mean mu and "
-          "intraclass correlation 0.3; the truth is mu", "coverage", u.draw_grounding,
-          tuple(_scores(f"{n} answers x {k or '4 to 60'} tokens, rate {r}", n=n, tokens=k, rate=r, rho=0.3)
-                for k in (4, 0) for r in (0.5, 0.95) for n in (5, 12))),
+          "intraclass correlation 0.3, or (rho 1) every token of an answer or none; the truth is mu", "coverage",
+          u.draw_grounding,
+          (*(_scores(f"{n} answers x {k or '4 to 60'} tokens, rate {r}", n=n, tokens=k, rate=r, rho=0.3)
+             for k in (4, 0) for r in (0.5, 0.95) for n in (5, 12)),
+           *(_scores(f"{n} answers, all or no token, rate {r}", n=n, tokens=4, rate=r, rho=1.0)
+             for r in (0.95, 0.98) for n in (5, 12)))),
     Entry("novelty_sweep.interval", "eval/unit_interval.py share_ci (proportion_ci.clopper_pearson)",
           "catalog novelty: new_lenient, known_lenient and new_strict lo and hi, overall and per stratum",
           "skills of 1 or 5 probes, each new to the model at the skill's Beta rate of mean mu and intraclass correlation "
           "0.3; the truth is 1 - mu, the known share", "coverage", u.draw_sweep,
           tuple(_scores(f"{n} skills x {k} probes, rate {r}", n=n, probes=k, rate=r, rho=0.3)
                 for k in (1, 5) for r in (0.5, 0.95) for n in (5, 12, 30))),
-    Entry("tool_preference.share_interval", "eval/unit_interval.py share_ci (stats.wilson)",
+    Entry("tool_preference.share_interval", "eval/unit_interval.py share_ci (proportion_ci.clopper_pearson)",
           "tools preference: summary.first_twin_share_baseline.ci95",
           "groups of 2 baseline items, each first turn taking the first-listed twin at the group's Beta rate of mean mu and "
           "intraclass correlation 0.3, both twins 10% and no tool 5% of the time in the mixed cells; the truth is the mean "
           "share", "coverage", u.draw_first_share,
           (*(_scores(f"{n} groups x {k} reps, rate {r}", n=n, reps=k, rate=r, rho=0.3, both=0.0, none=0.0)
              for k in (1, 3) for r in (0.5, 0.95) for n in (5, 12)),
-           _scores("8 groups x 1 reps, rate 0.9, mixed", n=8, reps=1, rate=0.9, rho=0.3, both=0.1, none=0.05))),
+           _scores("8 groups x 1 reps, rate 0.9, mixed", n=8, reps=1, rate=0.9, rho=0.3, both=0.1, none=0.05),
+           *(_scores(f"{n} groups x 1 reps, rate 0.98, every turn alike", n=n, reps=1, rate=0.98, rho=1.0, both=0.0, none=0.0)
+             for n in (5, 12)))),
     Entry("tool_preference.effect_interval", "eval/unit_interval.py share_delta_ci (pass_rate_interval.score_counts)",
           "tools preference: summary.factor_effects.<factor>.ci95",
           "groups of 4 treated items, the treated twin taken at the group's Beta rate of mean mu, and 2 baseline items that "
@@ -684,9 +689,9 @@ DEGENERATE: tuple[Degenerate, ...] = (
     Degenerate("cross_judge.score_interval", "8 questions, every one 5 better", lambda: _agreement_scores(95.0, 8), (5.0, 5.0, 5.0, "degenerate")),
     Degenerate("cross_judge.score_interval", "8 questions, every one at the same score", lambda: _agreement_scores(90.0, 8),
                (0.0, 0.0, 0.0, "degenerate")),
-    Degenerate("grounding.interval", "5 answers, every token in the context", lambda: _grounding([(4, 4)] * 5), (1.0, 0.5655, 1.0, "wilson")),
-    Degenerate("grounding.interval", "5 answers, no token in the context", lambda: _grounding([(0, 4)] * 5), (0.0, 0.0, 0.4345, "wilson")),
-    Degenerate("grounding.interval", "5 answers, every score 0.5", lambda: _grounding([(2, 4)] * 5), (0.5, 0.1704, 0.8296, "wilson")),
+    Degenerate("grounding.interval", "5 answers, every token in the context", lambda: _grounding([(4, 4)] * 5), (1.0, 0.4782, 1.0, "clopper_pearson")),
+    Degenerate("grounding.interval", "5 answers, no token in the context", lambda: _grounding([(0, 4)] * 5), (0.0, 0.0, 0.5218, "clopper_pearson")),
+    Degenerate("grounding.interval", "5 answers, every score 0.5", lambda: _grounding([(2, 4)] * 5), (0.5, 0.0944, 0.9056, "clopper_pearson")),
     Degenerate("grounding.interval", "one answer", lambda: _grounding([(4, 4)]), (1.0, 0.025, 1.0, "clopper_pearson")),
     Degenerate("novelty_sweep.interval", "5 skills, every probe new", lambda: _sweep([1.0] * 5),
                {"new_lenient": (0.4782, 1.0), "known_lenient": (0.0, 0.5218), "new_strict": (0.4782, 1.0)}),
@@ -697,11 +702,11 @@ DEGENERATE: tuple[Degenerate, ...] = (
     Degenerate("novelty_sweep.interval", "one skill", lambda: _sweep([1.0]),
                {"new_lenient": (0.025, 1.0), "known_lenient": (0.0, 0.975), "new_strict": (0.025, 1.0)}),
     Degenerate("tool_preference.share_interval", "5 groups, the first-listed twin every time", lambda: _first_share(5, "first"),
-               {"mean": 1.0, "ci95": [0.5655, 1.0], "n_groups": 5}),
+               {"mean": 1.0, "ci95": [0.4782, 1.0], "n_groups": 5}),
     Degenerate("tool_preference.share_interval", "5 groups, never the first-listed twin", lambda: _first_share(5, "none"),
-               {"mean": 0.0, "ci95": [0.0, 0.4345], "n_groups": 5}),
+               {"mean": 0.0, "ci95": [0.0, 0.5218], "n_groups": 5}),
     Degenerate("tool_preference.share_interval", "5 groups, both twins every time", lambda: _first_share(5, "both"),
-               {"mean": 0.5, "ci95": [0.1704, 0.8296], "n_groups": 5}),
+               {"mean": 0.5, "ci95": [0.0944, 0.9056], "n_groups": 5}),
     Degenerate("tool_preference.share_interval", "one group", lambda: _first_share(1, "first"),
                {"mean": 1.0, "ci95": [0.025, 1.0], "n_groups": 1}),
     Degenerate("tool_preference.effect_interval", "5 groups, both twins in every item", lambda: _effect(5, "both", "both"),

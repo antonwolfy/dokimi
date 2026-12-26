@@ -278,7 +278,7 @@ def summarize(items: Sequence[dict], results: Sequence[dict]) -> Dict[str, Any]:
         "n_errors": n_err,
         "n_truncated": n_trunc,
         "n_skipped": n_skip,
-        "first_twin_share_baseline": _estimate(share_ci([sum(v) / len(v) for v in pos.values()], wilson=True)),
+        "first_twin_share_baseline": _estimate(share_ci([sum(v) / len(v) for v in pos.values()])),
         "factor_effects": factors,
         "pair_outcomes": {"both_twins": rate("both"), "distractor": rate("distractor"),
                           "unmatched": rate("unmatched"), "none": rate("none")},

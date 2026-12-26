@@ -934,7 +934,7 @@ def test_the_schema_description_names_the_interval_the_summary_computes():
     description = json.loads(path.read_text(encoding="utf-8"))["description"]
     assert tp.share_delta_ci is unit_interval.share_delta_ci and tp.share_ci is unit_interval.share_ci
     assert "Tango's score interval" in description
-    assert "Wilson's, or Clopper-Pearson's under five groups" in description
+    assert "the first-listed twin's share has Clopper-Pearson's" in description
     assert "`ci95` is null when no group's share changed" in description
     assert "95% Student-t CI" not in description
     assert "95% bootstrap CI over groups" not in description

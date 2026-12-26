@@ -17,6 +17,7 @@ from dokimi.commands.evaluate import cmd_eval_grounding
 from dokimi.commands.tools import _print_summary
 from dokimi.eval import cross_judge as cj
 from dokimi.eval import stats
+from dokimi.eval.grounding import evaluate_grounding
 from dokimi.eval.unit_interval import share_ci, share_delta_ci
 from dokimi.novelty.sweep import summarize, summary_lines
 from tests.calibration_units import BASE_CELLS, FACTOR_CELLS, checklist_report, pairwise_scores, preference
@@ -44,12 +45,15 @@ def test_a_share_interval_names_wilson_without_scipy(monkeypatch: pytest.MonkeyP
     assert share_ci([1.0] * 5) == {"mean": 1.0, "lo": 0.5655, "hi": 1.0, "n": 5, "method": "wilson"}
 
 
-def test_wilson_is_read_from_five_units_on() -> None:
-    """#2312: Wilson's interval covers 95% of the averaged shares at 5 units or more; below that Clopper-Pearson stays."""
-    assert share_ci([0.9] * 5, wilson=True) == {"mean": 0.9, "lo": 0.4629, "hi": 0.9895, "n": 5, "method": "wilson"}
-    assert share_ci([0.9] * 4, wilson=True) == share_ci([0.9] * 4) and share_ci([0.9] * 4)["method"] == "clopper_pearson"
-    assert share_ci([0.9] * 5)["lo"] < 0.4629
-    assert share_ci([2.0] * 5, wilson=True)["method"] == "none"
+def test_one_miss_in_five_all_or_nothing_units_keeps_a_high_rate_inside() -> None:
+    """#2312: an answer's tokens or a group's turns can all move together; 4 of 5 then happens at a rate of 0.98, which
+    Wilson's [0.3755, 0.9638] leaves out."""
+    answers = [{"question_id": f"q{i}", "with_docs": {"answer": "alpha beta", "retrieved_docs": [{"snippet": found}]}}
+               for i, found in enumerate(["alpha beta"] * 4 + ["other words"])]
+    score = evaluate_grounding(answers)["summary"]["grounding_score"]
+    assert score == {"mean": 0.8, "lo": 0.2836, "hi": 0.9949, "n": 5, "method": "clopper_pearson"}
+    groups = [{cell: [cell[2] if g else "AB".replace(cell[2], "")] for cell in BASE_CELLS} for g in (1, 1, 1, 1, 0)]
+    assert preference(groups)["first_twin_share_baseline"] == {"mean": 0.8, "ci95": [0.2836, 0.9949], "n_groups": 5}
 
 
 def test_a_share_delta_is_open_with_one_unit_or_no_change() -> None:
@@ -240,7 +244,7 @@ def test_the_interval_of_a_measure_moves_no_verdict() -> None:
 # ── eval score grounding ───────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize(("n", "line"), [
-    (5, "  grounding_score : 1.000  (95% CI 0.566–1.000)"), (1, "  grounding_score : 1.000  (95% CI 0.025–1.000)")])
+    (5, "  grounding_score : 1.000  (95% CI 0.478–1.000)"), (1, "  grounding_score : 1.000  (95% CI 0.025–1.000)")])
 def test_grounding_prints_an_interval_with_a_width_when_every_answer_is_grounded(
         tmp_path: Path, capsys: pytest.CaptureFixture[str], n: int, line: str) -> None:
     """#2312: fully grounded answers, and one answer, printed "95% CI 1.000–1.000"."""
@@ -277,7 +281,7 @@ def test_a_sweep_row_outside_the_unit_range_prints_open_ends() -> None:
 # ── tools preference ───────────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize(("groups", "first", "effect"), [
-    (5, "+1.00 [+0.57, +1.00] (groups=5)", "+0.00 [open] (groups=5)"), (1, "+1.00 [+0.03, +1.00] (groups=1)", "+0.00 [open] (groups=1)")])
+    (5, "+1.00 [+0.48, +1.00] (groups=5)", "+0.00 [open] (groups=5)"), (1, "+1.00 [+0.03, +1.00] (groups=1)", "+0.00 [open] (groups=1)")])
 def test_tools_preference_prints_groups_that_all_chose_alike(
         capsys: pytest.CaptureFixture[str], groups: int, first: str, effect: str) -> None:
     """#2312: groups that always take the first-listed twin printed [+1.00, +1.00], and an effect of 0 [+0.00, +0.00]."""
