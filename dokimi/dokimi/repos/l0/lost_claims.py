@@ -92,14 +92,20 @@ def _placed(rows: list[dict[str, Any]], baseline: dict[str, Any], key: Callable[
     here: dict[Key, Counter] = {}
     for found, claims in ((old, baseline.get("claims") or []), (here, rows)):
         for c in claims:
-            found.setdefault(key(c), Counter())[c.get("line") or 0] += 1
+            found.setdefault(key(c), Counter())[_line(c)] += 1
     shifts = {k: _shift(old[k], here[k]) for k in {key(c) for c in rows if "before" in c} & old.keys()}
 
     def takes_a_place(c: dict[str, Any]) -> bool:
         shift = shifts.get(key(c))
-        return "before" not in c or shift is None or (c.get("line") or 0) - shift in old[key(c)]
+        return "before" not in c or shift is None or _line(c) - shift in old[key(c)]
 
     return [c for c in rows if takes_a_place(c)]
+
+
+def _line(claim: dict[str, Any]) -> int:
+    """The line of ``claim``, 0 when it is no whole number: nothing checks a ``--baseline`` file against the schema."""
+    line = claim.get("line")
+    return int(line) if isinstance(line, (int, float)) and line % 1 == 0 else 0
 
 
 def _shift(old: Counter, here: Counter) -> int | None:
@@ -107,8 +113,6 @@ def _shift(old: Counter, here: Counter) -> int | None:
 
     All shifts are tried at once, as bits: a loop over them takes quadratic time when a key's mentions fit at none."""
     first, low = min(old), min(here)
-    if max(old) - first > max(here) - low:  # no shift fits, and the bits below stay within the head's lines
-        return None
     held = {n: sum(1 << (line - low) for line, count in here.items() if count >= n) for n in set(old.values())}
     fits = -1  # bit p: every line of `old` so far is held when `first` moves to line `low + p`
     for line, n in old.items():

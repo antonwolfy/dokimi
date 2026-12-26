@@ -124,6 +124,21 @@ def test_the_shift_is_the_nearest_one_that_holds_every_baseline_line(old, here, 
     assert _shift(Counter(old), Counter(here)) == shift
 
 
+@pytest.mark.parametrize("line", [1, 1.0, 1e300, 1.5, float("inf"), "1", None, [1]], ids=repr)
+def test_a_baseline_line_of_any_shape_pairs_without_a_traceback(line):
+    payload = _report([], ["AGENTS.md"])
+    block = apply_baseline(payload, {"claims": [{**_claim(1, match="tool.py"), "line": line}]}, "b", files=["AGENTS.md"], declined=[_note(1)])
+    assert block["new"] == 1 and [c["status"] for c in payload["claims"]] == ["fail_regressed"]
+
+
+def test_a_whole_float_line_of_the_baseline_reads_as_its_number():
+    old = [{**_claim(5, match="tool.py"), "line": 5.0}]
+    notes = [_note(1), _note(5)]  # the first is a mention the baseline does not have: it takes no place
+    payload = _report([], ["AGENTS.md"])
+    apply_baseline(payload, {"claims": old}, "b", files=["AGENTS.md"], declined=notes)
+    assert [c["line"] for c in payload["claims"]] == [5]
+
+
 def test_the_groups_of_the_claims_put_back_are_in_their_sorted_places():
     old = [_claim(1, f, match="tool.py") for f in ("a/AGENTS.md", "c/AGENTS.md")]
     kept = _claim(1, "b/AGENTS.md", kind="path", claim="keep.txt")
