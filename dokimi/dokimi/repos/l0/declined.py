@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import posixpath
 import sys
+from bisect import bisect_left
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
@@ -37,11 +38,14 @@ def hand_over(scan: Scan, wanted: list[dict[str, Any]] | None, superseded: Calla
     A note the repository's own claims replace (``superseded``, as for the scan's claims) is left out."""
     if wanted is None:
         return
+    lines: dict[tuple[str, int], list[int]] = {}  # per line, the places in `scan.claims` of those the report keeps
+    for place, c in enumerate(scan.claims):
+        if not superseded(c.to_dict()):
+            lines.setdefault((c.file, c.line), []).append(place)
     for made, claim in scan.cached(KEY):
         note = claim.to_dict()
         if not superseded(note):
-            line = [c.to_dict() for c in scan.claims[:made] if (c.file, c.line) == (claim.file, claim.line)]
-            wanted.append({**note, "source": "framework", "before": sum(not superseded(c) for c in line)})
+            wanted.append({**note, "source": "framework", "before": bisect_left(lines.get((claim.file, claim.line), []), made)})
 
 
 def _divert(scan: Scan, check: Callable[[], None]) -> None:

@@ -356,14 +356,15 @@ def _reservations(claims: list[dict[str, Any]], meant: dict[tuple[str, str, str]
     unresolved claims, whose own entry no other claim takes."""
     used: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     reserved: dict[tuple[str, str, str], set[int]] = defaultdict(set)
+    own = {key: {p: i for i, (p, _) in enumerate(entries)} for key, entries in meant.items()}  # place -> entry, one lookup per claim
     counted: Counter = Counter()
     for claim in claims:
         key = _key(claim)
         counted[key] += 1
         if _turnable(claim):
             reserved[key].add(counted[key] - 1)
-        elif _spends(claim):
-            used[key].update(i for i, (p, _) in enumerate(meant.get(key, [])) if p == counted[key] - 1)
+        elif _spends(claim) and (entry := own.get(key, {}).get(counted[key] - 1)) is not None:
+            used[key].add(entry)
     return used, reserved
 
 

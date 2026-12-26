@@ -78,6 +78,8 @@ def restore_declined(payload: dict[str, Any], baseline: dict[str, Any], left: Co
         back.update(status="fail_regressed", baselined=known, why=f"{was}; {back['why']}")
         if match := meant(old):
             back["match"] = match
+    for name in ("by_kind", "by_file"):  # once: a sort for each claim put back takes quadratic time over many files
+        payload[name] = dict(sorted(payload[name].items()))
     payload["claims"] = claims
 
 
@@ -101,12 +103,24 @@ def _placed(rows: list[dict[str, Any]], baseline: dict[str, Any], key: Callable[
 
 
 def _shift(old: Counter, here: Counter) -> int | None:
-    """The fewest lines all of ``old`` (claims per line) moved by so that ``here`` has a mention for each, or ``None``."""
-    first = min(old)
-    for shift in sorted((line - first for line in here), key=lambda s: (abs(s), s)):
-        if all(here[line + shift] >= n for line, n in old.items()):
-            return shift
-    return None
+    """The fewest lines all of ``old`` (claims per line) moved by so that ``here`` has a mention for each, or ``None``.
+
+    All shifts are tried at once, as bits: a loop over them takes quadratic time when a key's mentions fit at none."""
+    first, low = min(old), min(here)
+    if max(old) - first > max(here) - low:  # no shift fits, and the bits below stay within the head's lines
+        return None
+    held = {n: sum(1 << (line - low) for line, count in here.items() if count >= n) for n in set(old.values())}
+    fits = -1  # bit p: every line of `old` so far is held when `first` moves to line `low + p`
+    for line, n in old.items():
+        fits &= held[n] >> (line - first)
+        if not fits:
+            return None
+    still = first - low  # the bit of no shift
+    cut = min(max(still, 0), fits.bit_length())
+    up, down = fits >> cut, fits & ((1 << cut) - 1)
+    nearest = [(up & -up).bit_length() - 1 + cut - still] if up else []
+    nearest += [down.bit_length() - 1 - still] if down else []
+    return min(nearest, key=lambda s: (abs(s), s))
 
 
 def _paired(claims: list[dict[str, Any]], baseline: dict[str, Any], key: Callable[[dict[str, Any]], Key]) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
@@ -114,11 +128,9 @@ def _paired(claims: list[dict[str, Any]], baseline: dict[str, Any], key: Callabl
     olds: dict[Key, list[dict[str, Any]]] = {}
     for c in baseline.get("claims") or []:
         olds.setdefault(key(c), []).append(c)
-    seen: Counter = Counter()
+    rest = {k: iter(same) for k, same in olds.items()}
     for claim in claims:
-        k = key(claim)
-        seen[k] += 1
-        yield claim, next(iter(olds.get(k, [])[seen[k] - 1:]), {})
+        yield claim, next(rest.get(key(claim), iter(())), {})
 
 
 def _lost(note: dict[str, Any], old: dict[str, Any], meant: str | None, gone: Callable[[str], bool]) -> str | None:
@@ -147,9 +159,9 @@ def _in_order(claims: list[dict[str, Any]], declined: list[dict[str, Any]]) -> l
 
 
 def _enter(payload: dict[str, Any], claim: dict[str, Any]) -> None:
-    """Count ``claim``, ``unresolved``, in the counts of the report and of its groups, a group with no claim yet in its sorted place."""
+    """Count ``claim``, ``unresolved``, in the counts of the report and of its groups, a group with no claim yet added (:func:`restore_declined` sorts them)."""
     for name, group in (("by_kind", claim["kind"]), ("by_file", claim["file"])):
-        payload[name] = dict(sorted({group: {"ok": 0, "unresolved": 0, "fail": 0, "total": 0}, **payload[name]}.items()))
+        payload[name].setdefault(group, {"ok": 0, "unresolved": 0, "fail": 0, "total": 0})
     for table in (payload["counts"], payload["by_source"][claim["source"]], payload["by_kind"][claim["kind"]], payload["by_file"][claim["file"]]):
         table["unresolved"] += 1
         table["total"] += 1
